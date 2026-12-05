@@ -240,8 +240,10 @@ Under **Settings > Actions > General > Workflow permissions**, enable
 **Allow GitHub Actions to create and approve pull requests** (organization
 policy must also allow it). The workflow only creates PRs; it does not approve
 or merge them. Pull requests and pushes made with that token start no workflow,
-so the checks of the pipeline do not start on an update PR by themselves (see
-[Checks](#checks)); they must pass before it is merged. A failed download or
+so the updater dispatches the pipeline's caller, `nebensound.yml`, for the
+update branch after creating or updating a PR. That run checks the branch head
+with every check of [Checks](#checks), without a version or a build, and its
+`nebensound / Check` must pass before the PR is merged. A failed download or
 generation fails the update workflow without publishing a partial update.
 
 When Rentman adds, removes, or renames endpoints, fields, schemas, enum values,
