@@ -19,10 +19,3 @@ audience = "public"
 # version of the crate on crates.io.
 minimum-version = "0.10.2"
 pipeline = "rust-library-public"
-
-# The template of the local environment file, plain text that no check of the
-# pipeline covers. The entry goes once the pipeline says what holds for such a
-# file (Nebensound/pipeline#297).
-[[exclude]]
-path = ".env.example"
-reason = "The template of the git-ignored .env for the optional live API tests: variable names with empty values and comments, which no check covers."
