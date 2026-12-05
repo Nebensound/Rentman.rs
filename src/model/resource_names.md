@@ -1,7 +1,4 @@
-<!-- markdownlint-disable MD041 -->
-<!-- A section included into the module documentation; its heading level is the one it needs there. -->
-
-## Resource names and API collections
+# Resource names and API collections
 
 Rust names describe singular resources; request schemas become `Payload` types.
 Names are normalized to resource-focused English where the API uses another

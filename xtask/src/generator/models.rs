@@ -260,8 +260,9 @@ fn enum_example(
     doc_example(&body).join("\n")
 }
 
-/// The resource name table, a Markdown section that `src/model.rs` includes
-/// into the module documentation, written in the layout Prettier gives it.
+/// The resource name table, a Markdown section that `src/model.rs` appends to
+/// the module documentation, with a top-level heading as rustdoc's sections
+/// have, written in the layout Prettier gives it.
 pub fn resource_names(context: &Context<'_>) -> String {
     let mut rows = vec![
         [
@@ -306,7 +307,7 @@ pub fn resource_names(context: &Context<'_>) -> String {
         ]);
     }
     let mut output = String::from(
-        "<!-- markdownlint-disable MD041 -->\n<!-- A section included into the module documentation; its heading level is the one it needs there. -->\n\n## Resource names and API collections\n\nRust names describe singular resources; request schemas become `Payload` types.\nNames are normalized to resource-focused English where the API uses another\nlanguage or inconsistent singular/plural forms. In particular,\n`CrewRateResponse` is `Rate` (`/rates`), whereas `CrewRatesResponse` is\n`CrewRate` (`/crewrates`): these are distinct resources.\n\nThe complete mapping below is generated from the same contract as the models.\nA request schema listed here identifies its payload type, not a promise that\nevery collection supports every write operation.\n\n",
+        "# Resource names and API collections\n\nRust names describe singular resources; request schemas become `Payload` types.\nNames are normalized to resource-focused English where the API uses another\nlanguage or inconsistent singular/plural forms. In particular,\n`CrewRateResponse` is `Rate` (`/rates`), whereas `CrewRatesResponse` is\n`CrewRate` (`/crewrates`): these are distinct resources.\n\nThe complete mapping below is generated from the same contract as the models.\nA request schema listed here identifies its payload type, not a promise that\nevery collection supports every write operation.\n\n",
     );
     output.push_str(&markdown_table(&rows));
     output
@@ -915,9 +916,7 @@ mod tests {
     #[test]
     fn resource_overview_is_written_in_prettiers_layout() {
         let overview = resource_names(&Context::with_config(&spec(), config()).unwrap());
-        assert!(overview.starts_with(
-            "<!-- markdownlint-disable MD041 -->\n<!-- A section included into the module documentation; its heading level is the one it needs there. -->\n\n## Resource names and API collections\n"
-        ));
+        assert!(overview.starts_with("# Resource names and API collections\n"));
         let table: Vec<&str> = overview
             .lines()
             .filter(|line| line.starts_with('|'))
