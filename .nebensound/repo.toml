@@ -19,3 +19,8 @@ audience = "public"
 # version of the crate on crates.io.
 minimum-version = "0.10.2"
 pipeline = "rust-library-public"
+
+# The one exclusion of this repository.
+[[exclude]]
+path = "openapi/rentman-oas.json"
+reason = "Rentman's OpenAPI document, kept byte for byte as Rentman publishes it, so that an update shows only what Rentman changed."
