@@ -239,10 +239,10 @@ The workflow uses the built-in `GITHUB_TOKEN`; no additional secret is needed.
 Under **Settings > Actions > General > Workflow permissions**, enable
 **Allow GitHub Actions to create and approve pull requests** (organization
 policy must also allow it). The workflow only creates PRs; it does not approve
-or merge them. Since token-created PRs and pushes do not trigger PR workflows,
-the updater explicitly dispatches `ci.yml` after creating or updating a PR.
-The normal CI checks must pass before merging; a failed download or generation
-fails the update workflow without publishing a partial update.
+or merge them. Pull requests and pushes made with that token start no workflow,
+so the checks of the pipeline do not start on an update PR by themselves (see
+[Checks](#checks)); they must pass before it is merged. A failed download or
+generation fails the update workflow without publishing a partial update.
 
 When Rentman adds, removes, or renames endpoints, fields, schemas, enum values,
 request bodies, response types, or error status codes, the contract tests fail
@@ -276,56 +276,54 @@ fails on stale or misspelled entries.
 
 ## Checks
 
+The repository is checked by the organization's central
+[pipeline](https://github.com/Nebensound/pipeline), which
+`.github/workflows/nebensound.yml` calls on every pull request and every push
+to `main`. `.nebensound/repo.toml` declares what it runs, and
+`nebensound / Check` sums up every job of it:
+
+- The reading checks of every Markdown, TOML, YAML and JSON file, and of
+  `.env.example`: formatting, linting and links.
+- The Rust check over the workspace, `xtask` included: formatting, the
+  dependency policy (sources, licences and advisories), Clippy with
+  `-D warnings`, tests and documentation tests with all and with no default
+  features,
+  `cargo doc` with warnings denied, a release build, a build with the minimum
+  supported Rust version (`rust-version` in `Cargo.toml`, currently 1.88), the
+  [coverage gate](#coverage), and the package built and tested from its own
+  contents outside the source tree.
+- `cargo xtask check --all`, this repository's own check, with the toolchain
+  `xtask/rust-toolchain.toml` pins: it regenerates every generated file from
+  the checked-in OpenAPI document, without downloading anything, and fails
+  when one of them then differs.
+- The build of the crate's package, on pull requests and on `main`.
+
+The released tool of the pipeline, `nebensound-repo` (from its
+[releases](https://github.com/Nebensound/pipeline/releases), the version the
+caller pins), runs the same checks locally:
+
+```bash
+nebensound-repo check
+nebensound-repo run rust .
+nebensound-repo run markdown .   # and toml, yaml, json
+cargo xtask check --all
+```
+
+For a quick round, plain Cargo:
+
+```bash
+cargo fmt --all -- --check
+cargo clippy --workspace --locked --all-targets -- -D warnings
+cargo test --workspace --locked
+env RUSTDOCFLAGS=-Dwarnings cargo doc --workspace --locked --no-deps
+```
+
 The release-contract badge command is part of the Rust `xtask` and uses the
 system `tar` to read the released package. Its offline tests are included in
 the workspace tests and can also be run on their own:
 
 ```bash
 cargo test -p xtask --locked api_status
-```
-
-Tests:
-
-```bash
-cargo test --workspace --locked
-```
-
-Rustdoc including documentation examples:
-
-```bash
-cargo test --workspace --locked --doc
-env RUSTDOCFLAGS=-Dwarnings cargo doc --workspace --locked --no-deps
-```
-
-Formatting and static checks:
-
-```bash
-cargo fmt --all -- --check
-cargo clippy --workspace --locked --all-targets -- -D warnings
-```
-
-Generated files must match the checked-in OpenAPI document. CI regenerates them
-without downloading anything and fails when the working tree then differs:
-
-```bash
-cargo xtask generate-openapi
-git status --porcelain
-```
-
-Minimum supported Rust version (MSRV): the `rust-version` in `Cargo.toml`
-(currently 1.88). CI builds and tests with exactly that toolchain:
-
-```bash
-cargo +1.88 test --workspace --locked
-```
-
-Package build and smoke test: `cargo package` builds the crate from its
-packaged contents, then a throwaway binary outside the source tree depends on
-the unpacked package and runs in the release profile. It needs a clean working
-tree:
-
-```bash
-scripts/package_smoke_test.sh
 ```
 
 Live API tests call the real Rentman API. They are ignored by default, but a
@@ -347,7 +345,7 @@ present. If loading fails, they issue a sanitized warning and continue with that
 token; without an environment token, a loading failure is fatal.
 Cargo rebuilds the test binary when token availability changes. Without a token, the
 live tests remain ignored and regular `cargo test` does not call the API. The
-CI test workflow does not receive the token; live tests remain in the separate,
+pipeline's checks do not receive the token; live tests remain in the separate,
 non-blocking workflow below.
 
 The generated first-item smoke test exists for every top-level collection. To
@@ -384,11 +382,16 @@ resource layer (`client.crew().list().first(1)`) and fails individually when
 the live payload no longer matches the typed models — this catches drift between Rentman's documentation and the
 real API per endpoint. All tests share one client so the built-in rate limiter
 applies across the parallel test threads. The tests are regenerated with
-`cargo xtask generate-openapi --only tests` together with the contract files. CI
-runs the live tests in the non-blocking `live-api` workflow (manual dispatch
-plus a weekly schedule) using the `RENTMAN_API_TOKEN` repository secret.
+`cargo xtask generate-openapi --only tests` together with the contract files. The
+live tests run in the non-blocking `live-api` workflow (manual dispatch plus a
+weekly schedule) using the `RENTMAN_API_TOKEN` repository secret.
 
-Coverage gate:
+### Coverage
+
+The pipeline's coverage gate is 100% of regions, lines and functions of the
+whole workspace, `xtask` included, as `cargo llvm-cov` counts them by default
+on nightly. Test modules carry `#[cfg_attr(coverage_nightly, coverage(off))]`,
+so test code is not counted. To measure it locally:
 
 ```bash
 cargo +nightly llvm-cov --workspace --locked \
@@ -438,173 +441,37 @@ client.payments().update(payment_id, &payment_payload).await?;
 client.invoices().payments(invoice_id).create(&payment_payload).await?;
 ```
 
-## Versioning
+## Releasing
 
-The crate version in `Cargo.toml` is a placeholder. Every CI run starts with a
-`version` job that derives the semantic version from git history using
-[PaulHatch/semantic-version](https://github.com/PaulHatch/semantic-version):
-`v*` tags mark releases, and commit messages containing `(MAJOR)` or `(MINOR)`
-bump the respective component. The crate stays on `0.x` for now: breaking
-changes are marked `(MINOR)`, because a `0.x` minor bump is already breaking
-under Cargo's semver rules, and `(MAJOR)` is not used. All later jobs (tests,
-coverage, release) depend on this job and rewrite the `Cargo.toml` version
-before building, so published artifacts always carry the derived version.
+Every merge into `main` is a release of the crate. The pipeline derives the
+version from the history and from nothing else: no manifest carries a version
+(`Cargo.toml` has none, and `Cargo.lock` holds `0.0.0` for the crate), and
+nobody sets one or pushes a tag by hand. Each run writes the version into its
+own checkout before it builds, and never commits it; on a pull request the
+packaged crate carries the version its merge would get, with `-pr.<number>`
+behind it.
 
-On pull request branches the `version` job also commits the derived version to
-`Cargo.toml` on the branch itself when it changed, and dispatches a follow-up
-CI run so the new head commit gets its required status checks.
-Manually dispatched CI runs on same-repository branches with an open PR to the
-default branch use the same version-commit behavior, including the automated
-OpenAPI update branch. Dispatches without such a PR still verify the committed
-version without pushing a fix.
+A pull request is squash-merged, so its title, a
+[Conventional Commit](https://www.conventionalcommits.org/en/v1.0.0/), decides
+the release. Below `1.0.0`, a breaking change (`!` after the type, or a
+`BREAKING CHANGE:` footer) raises the minor version, since a minor step is
+already breaking under Cargo's rules for `0.x`; everything else, `feat`
+included, raises the patch version. No title leads to `1.0.0`: that step is
+`minimum-version` in `.nebensound/repo.toml`. Every merge touches the crate,
+also one that changes only documentation, so changes meant to become one
+version are collected in one pull request, or in a branch that is merged once.
 
-A manually raised version wins: when a commit sets a higher version in
-`Cargo.toml` than the derived one, that version is kept, is not overwritten,
-and the release publishes it; later versions then derive from its tag.
-
-Outside pull requests the version job cannot push a fix, so it fails when the
-`Cargo.toml` version does not match the effective version; the mismatch is
-then resolved on a pull request branch.
-
-Every merge into `main` triggers the `release` job after tests, coverage, the
-MSRV build, and the package smoke test pass. It
-verifies the package again from the merged commit, publishes it to crates.io without `--allow-dirty` (using the
-`CARGO_REGISTRY_TOKEN` repository secret), and creates the matching `v*` git
-tag and GitHub release, which in turn seeds the next version calculation.
+On `main` the pipeline builds and tests the package, tags the commit
+`vX.Y.Z`, creates the GitHub release with notes generated from the titles of
+the pull requests, and uploads the very package it built to crates.io. The
+upload uses a short-lived token of crates.io's Trusted Publishing, in the
+environment `stable`; the repository holds no token for crates.io.
 
 ## Coding Guidelines
 
-The README is the canonical technical documentation for humans and AI. The
-entire crate uses English: comments, documentation, logs, user-facing errors,
-tests, scripts, generated helper text, and Rust identifiers.
+The rules every change is held to stand in [`AGENTS.md`](AGENTS.md): the
+organization's coding guidelines, and what this repository adds to them.
 
-Types are as narrow as reasonably possible. OpenAPI is the minimum contract, not
-the upper bound of strict typing:
-
-- API fields with a finite set of values are modeled as enums. Enums in
-  response models are open: an undocumented value deserializes to
-  `Unknown(String)` and serializes back unchanged, so a value Rentman adds
-  later does not fail a whole collection. Request enums stay closed, because
-  the client only sends documented values. A generated contract test per
-  response enum (`tests/contract/generated_response_enums.rs`) fails when a
-  documented value has no named variant.
-- Timestamps are `DateTime<FixedOffset>`, not strings.
-- Money-like values use exact decimal types, never `f32` or `f64`.
-  Numeric fields use `Decimal` directly and read/write JSON numbers exactly
-  through `serde-arbitrary-precision`, never through `f64`. More than 28
-  decimal places are rounded silently; digits beyond the 96-bit mantissa are
-  rejected.
-- Identifiers, domain keys, URLs, and API tokens are dedicated types.
-- `bool` is only acceptable for real on/off switches; domain states are modeled
-  as enums.
-- Conversion to and from the API representation happens at the boundary.
-- New stringly typed code is a review failure.
-
-Every line of the OpenAPI definition must be handled deliberately. Schemas,
-fields, enum values, path/query parameters, request bodies, success responses,
-pagination metadata, and every documented error status code must be represented
-in the generated contract or in an explicit hand-written boundary type. The
-public API exposes this as resources, models, and field constants, not as an
-`openapi` or endpoint module.
-
-Complete collections are read through one shared paging core (`src/paging.rs`);
-no other code pages by itself. It follows Rentman's `next_page_url` unchanged
-until it is `null` (the cursor carries `fields`, filters, and the page size),
-and requests the next offset only when an older response has a full page
-without `next_page_url`. A `next_page_url` that repeats an earlier page or
-leaves the configured API origin (it would receive the API token) fails with
-an `UnexpectedResponse` error. Page sizes are a validated `PageSize` (1 to
-1500, default 300).
-
-Every documented operation must be reachable through a resource; a contract
-test compares `resource::REACHABLE_OPERATIONS` with the OpenAPI document. The
-internal endpoint metadata records every documented path/query parameter
-(`EndpointParameterSpec`), body, response, and error status; its contract test
-lives next to it in `src/endpoint.rs` because the types are crate-internal.
-Path parameters are typed in the resource methods (`get(Id<R>)`,
-`appointments(Id<Crew>)`).
-
-All Rentman API I/O is async. Public API operations return futures and are used
-with `.await`; production code must not add blocking HTTP clients, blocking
-sleep calls, or thread-based request execution.
-
-All hand-written production code requires 100% coverage, not only new or
-changed lines. Regions, lines, and functions are measured. Tests assert behavior, not the coverage counter. Test modules do not
-count toward production coverage and use
-`#[cfg_attr(coverage_nightly, coverage(off))]`. Exclusions are allowed only for
-structurally untestable code and must be justified directly at the affected
-item.
-
-### Tests
-
-Tests cover the happy path, error paths, boundary values, and every enum variant
-and branch of hand-written code. Coverage exclusions are allowed only where the
-instrumentation cannot measure the code structurally; "async IO", "timers", or
-"hard to test" are not valid reasons. Retries, backoff, rate limiting, and
-transport failures are tested against the local test server. Handwritten
-parsers and conversions get property-based tests. Numeric JSON parsing and
-serialization use `rust_decimal`'s
-arbitrary-precision Serde implementation; a model-payload test verifies exact
-digits survive a JSON round trip.
-Unit tests live next to the module they test; integration and contract tests
-live in `tests/`. Error behavior is asserted on typed error variants, not on
-message substrings.
-
-Live tests are `#[ignore]`d and never required for the default checks. Live
-tests that write are opt-in through a dedicated environment variable, skip
-with a clear message when it is unset, and are either a verifiable no-op or run
-against a dedicated test account. They never create data in a production
-account.
-
-### Errors and configuration
-
-The library returns its own typed, matchable error type and does not expose
-`anyhow` in public signatures. Errors carry structured context such as
-operation, resource ID, and HTTP status. For writes, the error states whether
-the request was certainly not applied or whether its outcome is unknown.
-
-Client configuration is typed and validated when the client is built. A present
-but invalid value fails with an error naming the setting; it never falls back to
-a default silently. Reading environment variables is an explicit opt-in.
-Production code does not use `.unwrap()`; `expect` is reserved for invariants
-that hold by construction.
-
-### Writes and retries
-
-Only idempotent requests (`GET`, `PUT`, `DELETE`) are retried automatically.
-Requests that change data do not follow redirects: a redirect answer to a
-write is reported as an error whose outcome is unknown, because the first
-server may already have applied it.
-Requests that create data (`POST`) are sent exactly once, and their
-documentation names the read method to reconcile with after an error. Every
-write method of the resource layer documents its retry behavior, and a test proves how many
-requests reach the server on a transient failure.
-
-### Toolchain and CI
-
-The crate declares its MSRV (`rust-version`) and CI builds and tests with
-exactly that toolchain; raising it is a minor version bump. `unsafe` code is
-forbidden by a crate-level lint. Every cargo command in CI that resolves
-dependencies (build, test, clippy, doc, coverage, package) uses `--locked`;
-`cargo fmt` does not resolve dependencies and takes no `--locked`.
-
-Required pull request checks are formatting, up-to-date generated files,
-clippy with `-D warnings`, tests and documentation tests, `cargo doc` with
-warnings as errors, the coverage gate, the MSRV build, and a package build with
-a smoke test outside the source tree.
-
-The branch rules require the status contexts `test` and `coverage`. The `test`
-job is an aggregate gate over `version`, `checks` (formatting, generated files,
-tests, rustdoc, and clippy), `coverage`, `msrv`, and `package`. It always runs and requires
-explicit success from each job. The scheduled live API workflow remains a
-separate, non-blocking check. Releases also wait for this gate.
-
-Every check command in this README matches what CI runs. Third-party actions
-are pinned to a commit SHA or an immutable version tag, jobs get explicit
-minimal `permissions`, and the release publishes exactly the verified package.
-
-### Deviations
-
-A deliberate deviation from these rules is documented here with its rationale,
-risk, and a linked follow-up issue. Open deviations are tracked in
-[#14](https://github.com/Nebensound/Rentman.rs/issues/14).
+A deliberate deviation from one of them is documented here, with its
+rationale, its risk and a linked follow-up issue. Open deviations are tracked
+in [#14](https://github.com/Nebensound/Rentman.rs/issues/14).
