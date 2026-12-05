@@ -1,8 +1,0 @@
-# The exceptions to the pipeline's policy for the dependencies of this
-# workspace: only permissive licences, no known vulnerability. Each entry says
-# why it is harmless.
-
-[[license]]
-package = "webpki-root-certs"
-allow = ["CDLA-Permissive-2.0"]
-reason = "the Mozilla root certificates as data under a permissive licence, which reqwest brings in through rustls-platform-verifier"
