@@ -1,0 +1,28 @@
+#:schema https://raw.githubusercontent.com/Nebensound/pipeline/main/schemas/nebensound-declaration.json
+
+# The declaration of this repository: what it consists of and what the
+# pipeline does with it. Every field is described in
+# https://github.com/Nebensound/pipeline/blob/main/docs/declaration.md
+
+# Edition 2: a change to the root Cargo.toml or Cargo.lock also touches every
+# package whose version the version writer cargo writes.
+edition = 2
+
+# The repository is the crate rentman-client: the package at the root and the
+# root of the one Cargo workspace, with the xtask as its other member. The
+# xtask is no component: it is not released, and the Rust check runs over the
+# whole workspace, xtask included. Every merge into main touches the
+# repository and so releases the crate, as vX.Y.Z, published to crates.io.
+[repo]
+audience = "public"
+# Above v0.10.1, the highest release the old tags record and the highest
+# version of the crate on crates.io.
+minimum-version = "0.10.2"
+pipeline = "rust-library-public"
+
+# The template of the local environment file, plain text that no check of the
+# pipeline covers. The entry goes once the pipeline says what holds for such a
+# file (Nebensound/pipeline#297).
+[[exclude]]
+path = ".env.example"
+reason = "The template of the git-ignored .env for the optional live API tests: variable names with empty values and comments, which no check covers."
