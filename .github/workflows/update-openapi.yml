@@ -153,8 +153,8 @@ jobs:
             <!-- Tokens, logged data, write operations, dependencies. "None" is a valid answer. -->
             Downloads public API documentation without Rentman credentials.
             Uses `GITHUB_TOKEN` to update the automation branch and PR and dispatch CI.
-      - name: Run CI for the pull request head
+      - name: Run the pipeline for the pull request head
         if: steps.pull-request.outputs.pull-request-operation == 'created' || steps.pull-request.outputs.pull-request-operation == 'updated'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run ci.yml --ref "$UPDATE_BRANCH"
+        run: gh workflow run nebensound.yml --ref "$UPDATE_BRANCH"

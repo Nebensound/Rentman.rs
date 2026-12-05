@@ -146,6 +146,27 @@ pub fn fetch(settings: &Settings<'_>) -> Result<(), String> {
 }
 
 pub fn generate(settings: &Settings<'_>, selected: Option<Group>) -> Result<(), String> {
+    regenerate(settings, selected).map(drop)
+}
+
+/// Regenerates every output from the checked-in document, as `generate-openapi`
+/// does, and fails when that changed a file: the checked-in contract has to be
+/// what its generator gives.
+pub fn check(settings: &Settings<'_>) -> Result<(), String> {
+    let changed = regenerate(settings, None)?;
+    if changed.is_empty() {
+        eprintln!("Every generated file matches {OPENAPI_PATH}.");
+        return Ok(());
+    }
+    Err(format!(
+        "generated files differ from what {OPENAPI_PATH} gives; run `cargo xtask generate-openapi` and commit the result: {}",
+        changed.join(", ")
+    ))
+}
+
+/// Generates and formats the outputs of `selected` from the checked-in
+/// document, and returns the outputs whose content that changed.
+fn regenerate(settings: &Settings<'_>, selected: Option<Group>) -> Result<Vec<String>, String> {
     let path = settings.root.join(OPENAPI_PATH);
     let document = fs::read_to_string(&path)
         .map_err(|error| format!("could not read {}: {error}", path.display()))?;
@@ -155,11 +176,19 @@ pub fn generate(settings: &Settings<'_>, selected: Option<Group>) -> Result<(), 
         selected.map_or("all groups", Group::name)
     );
     let outputs = render_selected(&spec, selected, settings.config)?;
-    let file_count = outputs.len();
+    let read = |relative: &Path| fs::read(settings.root.join(relative)).ok();
+    let before: Vec<(PathBuf, Option<Vec<u8>>)> = outputs
+        .iter()
+        .map(|(relative, _)| (relative.clone(), read(relative)))
+        .collect();
     write_outputs(settings.root, outputs)?;
     format_generated(settings)?;
-    eprintln!("Generated {file_count} files from {OPENAPI_PATH}.");
-    Ok(())
+    eprintln!("Generated {} files from {OPENAPI_PATH}.", before.len());
+    Ok(before
+        .into_iter()
+        .filter(|(relative, content)| read(relative) != *content)
+        .map(|(relative, _)| relative.display().to_string())
+        .collect())
 }
 
 pub fn update(settings: &Settings<'_>) -> Result<(), String> {
@@ -529,5 +558,31 @@ mod tests {
             "{error}"
         );
         assert_eq!(generate(&settings_for("true"), Some(Group::Fields)), Ok(()));
+    }
+
+    #[test]
+    fn check_passes_on_a_current_contract_and_names_every_stale_file() {
+        let root = ScratchDir::new();
+        let settings = settings(root.path(), "http://127.0.0.1:9/");
+        let error = check(&settings).unwrap_err();
+        assert!(error.starts_with("could not read"), "{error}");
+
+        fs::create_dir_all(root.path().join("openapi")).unwrap();
+        fs::write(root.path().join(OPENAPI_PATH), spec().to_string()).unwrap();
+        assert_eq!(generate(&settings, None), Ok(()));
+        assert_eq!(check(&settings), Ok(()));
+
+        let fields = root.path().join("src/fields.rs");
+        let current = fs::read_to_string(&fields).unwrap();
+        fs::write(&fields, format!("{current}// edited by hand\n")).unwrap();
+        fs::remove_file(root.path().join("src/projection_fields.rs")).unwrap();
+        assert_eq!(
+            check(&settings),
+            Err(format!(
+                "generated files differ from what {OPENAPI_PATH} gives; run `cargo xtask generate-openapi` and commit the result: src/fields.rs, src/projection_fields.rs"
+            ))
+        );
+        assert_eq!(fs::read_to_string(&fields).unwrap(), current);
+        assert_eq!(check(&settings), Ok(()));
     }
 }

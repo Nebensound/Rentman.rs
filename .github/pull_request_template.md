@@ -10,12 +10,12 @@
 
 <!-- New or changed tests, and the checks you ran locally. -->
 
-- [ ] `cargo fmt`, clippy, tests, docs, and the 100% coverage gate pass locally
-- [ ] README and `.github/copilot-instructions.md` updated if conventions or behavior changed
+- [ ] The checks of the README section "Checks" pass locally, the 100% coverage gate included
+- [ ] README and `AGENTS.md` updated if conventions or behavior changed
 
 ## Version and migration
 
-<!-- Patch or (MINOR) in the title? The crate stays on 0.x, so breaking changes are (MINOR) too; never use (MAJOR). For breaking changes: how do users migrate? -->
+<!-- Is the title a breaking change (`!` after the type)? Every merge releases a version. For breaking changes: how do users migrate? -->
 
 ## Security impact
 

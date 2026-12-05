@@ -1,18 +1,33 @@
+# Written by `nebensound-repo dependabot` from .nebensound/repo.toml and the
+# organization's Dependabot policy, described at
+# https://github.com/Nebensound/pipeline/blob/main/docs/register.md#dependabot-policy
+# Phase 0 warns when this file departs from what the command prints.
+---
 version: 2
 updates:
-  - package-ecosystem: "cargo"
-    directory: "/"
+  - package-ecosystem: cargo
+    directory: /
     schedule:
-      interval: "weekly"
+      interval: weekly
     groups:
-      # Collect routine version bumps in one PR; majors stay separate so
-      # breaking changes get their own review.
       minor-and-patch:
         update-types:
-          - "minor"
-          - "patch"
-
-  - package-ecosystem: "github-actions"
-    directory: "/"
+          - minor
+          - patch
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: deps
+  - package-ecosystem: github-actions
+    directory: /
     schedule:
-      interval: "weekly"
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+        exclude-patterns:
+          - Nebensound/pipeline/.github/workflows/nebensound.yml
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: ci(deps)
