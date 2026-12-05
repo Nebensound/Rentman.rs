@@ -25,7 +25,7 @@ The reference is organized into [`RentmanClient`] entry points,
 [`resource`] operations, [`model`] items and payloads, [`fields`] for filters
 and sorting, and [`projection!`] for smaller response types. Every item in the
 reference has an example. The generated
-[resource name table](model#resource-names-and-api-collections) maps Rust names
+[resource name table](crate::model#resource-names-and-api-collections) maps Rust names
 to OpenAPI schemas and actual collection paths, including `Factuur` →
 `Invoice`, `Quotation` → `Quote`, `Ledger` → `LedgerCode`, and the distinct
 `Rate` and `CrewRate` resources.
@@ -274,7 +274,7 @@ client.subprojects().set_location(model::SubprojectId::new(11), &location).await
 # }
 ```
 
-The [resource name table](model#resource-names-and-api-collections) lists
+The [resource name table](crate::model#resource-names-and-api-collections) lists
 every collection; each accessor, nested collection, and action in the
 reference has its own example.
 
@@ -363,7 +363,7 @@ booleans, or convert monetary amounts through floating point yourself.
 
 | Rust type                                                          | How to use it                                                                                                                                                                                                                                          | Rentman's representation                                                                                               |
 | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| [`Id<R>`](Id), e.g. [`CrewId`](model::CrewId)                      | Pass to the matching resource's `get`, `update`, or `delete`. An ID identifies an item; it does not contain or automatically fetch it. Different resources have incompatible ID types.                                                                 | An item's ID is a JSON integer; a reference to it can be a path such as `/crew/12`. Both become the same Rust ID type. |
+| [`Id<R>`](crate::Id), e.g. [`CrewId`](model::CrewId)               | Pass to the matching resource's `get`, `update`, or `delete`. An ID identifies an item; it does not contain or automatically fetch it. Different resources have incompatible ID types.                                                                 | An item's ID is a JSON integer; a reference to it can be a path such as `/crew/12`. Both become the same Rust ID type. |
 | [`ItemId`]                                                         | Use with the accompanying item-type field for references that can identify different resource kinds. Unlike `Id<R>`, it does not identify the resource by its Rust type.                                                                               | A numeric ID whose resource is specified separately.                                                                   |
 | [`Decimal`]                                                        | Construct from integers or decimal strings, calculate without binary floats, and use for amounts and other decimal quantities. At most 28 decimal places are retained; additional places are rounded and out-of-range values rejected.                 | A JSON number, read from its exact text without an intermediate `f64`.                                                 |
 | [`chrono::DateTime<chrono::FixedOffset>`]                          | Use Chrono's date/time operations; the value retains its UTC offset. Add `chrono` to your application's dependencies when naming or constructing these types.                                                                                          | A timestamp string.                                                                                                    |
@@ -372,7 +372,7 @@ booleans, or convert monetary amounts through floating point yourself.
 | [`EmailAddress`](model::EmailAddress)                              | A dedicated email value; use its `as_str` accessor. An empty address means no address is set; this is not proof that a mailbox exists or is deliverable.                                                                                               | A string, possibly empty. Non-empty values must contain `@`.                                                           |
 | Enums in [`model`], e.g. [`TaskStatusType`](model::TaskStatusType) | Match named variants. Include `Unknown(String)` when matching response enums so new values are retained. Request enums accept only their listed variants. The enum reference lists each wire value.                                                    | A documented string or numeric enum value.                                                                             |
 | `Option<T>`                                                        | Handle `None` explicitly. In full models, non-core fields may be absent; projections may require explicitly selected keys. In write payloads, `None` leaves an optional field out rather than sending a null. Each field documents its presence rules. | A value can be absent or JSON null; these are not interchangeable for required keys.                                   |
-| [`Revision<R>`](Revision)                                          | Compare opaque revisions to detect changes; do not parse them as counters or timestamps. See [change detection](#change-detection).                                                                                                                    | The `updateHash` string, exposed as `revision` on full models and projections.                                         |
+| [`Revision<R>`](crate::Revision)                                   | Compare opaque revisions to detect changes; do not parse them as counters or timestamps. See [change detection](#change-detection).                                                                                                                    | The `updateHash` string, exposed as `revision` on full models and projections.                                         |
 | [`CustomFields`](model::CustomFields)                              | Register your account's definitions at initialization, then use `get::<T>` and `set` for application values. See the [complete setup](#initializing-custom-fields).                                                                                    | A `custom` object containing `custom_<id>` keys.                                                                       |
 | `String`, `i64`, `bool`                                            | Ordinary Rust text, signed integers, and booleans. Typed filters accept the same underlying value type; boolean filters are formatted automatically.                                                                                                   | JSON strings, integers, and booleans; query booleans use `1`/`0`.                                                      |
 
@@ -626,7 +626,7 @@ Custom [`projection!`] structs contain only declared fields: select `id` and
 
 ### Synchronizing stored snapshots
 
-[`Revisions<R>`](Revisions) is a compact ID-to-revision index. Build it from
+[`Revisions<R>`](crate::Revisions) is a compact ID-to-revision index. Build it from
 previously stored full objects with `stored.iter().collect()`, or load saved
 ID/revision pairs. You can persist a revision with [`Revision::as_str`] and
 restore it with [`Revision::new`]. Use an empty index on the first sync.
