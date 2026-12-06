@@ -471,8 +471,10 @@ environment `stable`; the repository holds no token for crates.io.
 
 ## Coding Guidelines
 
-The rules every change is held to stand in [`AGENTS.md`](AGENTS.md): the
-organization's coding guidelines, and what this repository adds to them.
+Every change follows Nebensound's
+[coding guidelines](https://github.com/Nebensound/coding-guidelines). The rules
+every change is held to stand in [`AGENTS.md`](AGENTS.md): those guidelines,
+and what this repository adds to them.
 
 A deliberate deviation from one of them is documented here, with its
 rationale, its risk and a linked follow-up issue. Open deviations are tracked
