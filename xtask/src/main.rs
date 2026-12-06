@@ -8,7 +8,7 @@ use std::env;
 use std::path::Path;
 use std::process;
 
-const USAGE: &str = "cargo xtask <command>\n\nCommands:\n  fetch-openapi                 Download the current Rentman OpenAPI spec\n  generate-openapi [--only X]   Generate all outputs or one group\n  update-openapi                Fetch the spec and generate everything\n  api-status [--unavailable]    Report the published crate's OpenAPI status as JSON\n\nGroups: models, endpoints, resources, fields, projections, tests";
+const USAGE: &str = "cargo xtask <command>\n\nCommands:\n  fetch-openapi                 Download the current Rentman OpenAPI spec\n  generate-openapi [--only X]   Generate all outputs or one group\n  update-openapi                Fetch the spec and generate everything\n  api-status [--unavailable]    Report the published crate's OpenAPI status as JSON\n  check --all                   Check that every generated file matches the saved spec\n\nGroups: models, endpoints, resources, fields, projections, tests";
 
 enum Command {
     Help,
@@ -16,6 +16,7 @@ enum Command {
     Generate(Option<generator::Group>),
     Update,
     ApiStatus(bool),
+    Check,
 }
 
 fn main() {
@@ -46,6 +47,7 @@ fn dispatch(args: Vec<String>, settings: &generator::Settings<'_>) -> Result<(),
         [command, flag] if command == "api-status" && flag == "--unavailable" => {
             Command::ApiStatus(false)
         }
+        [command, all] if command == "check" && all == "--all" => Command::Check,
         _ => return Err(format!("Usage: {USAGE}")),
     };
     match command {
@@ -57,6 +59,7 @@ fn dispatch(args: Vec<String>, settings: &generator::Settings<'_>) -> Result<(),
         Command::Generate(group) => generator::generate(settings, group),
         Command::Update => generator::update(settings),
         Command::ApiStatus(available) => api_status::run(settings.root, available),
+        Command::Check => generator::check(settings),
     }
 }
 
@@ -124,6 +127,8 @@ mod tests {
             &["update-openapi", "extra"],
             &["generate-openapi", "--only"],
             &["generate-openapi", "--all", "models"],
+            &["check"],
+            &["check", "--only", "models"],
         ] {
             let error = dispatch(args(invalid), &settings).unwrap_err();
             assert!(
@@ -182,6 +187,25 @@ mod tests {
                 .join("tests/contract/generated_revisions.rs")
                 .exists()
         );
+    }
+
+    #[test]
+    fn checks_every_generated_file_against_the_saved_spec() {
+        let root = ScratchDir::new();
+        std::fs::create_dir_all(root.path().join("openapi")).unwrap();
+        std::fs::write(
+            root.path().join("openapi/rentman-oas.json"),
+            spec().to_string(),
+        )
+        .unwrap();
+        let settings = settings(root.path(), "http://127.0.0.1:9/");
+
+        let error = dispatch(args(&["check", "--all"]), &settings).unwrap_err();
+        assert!(
+            error.starts_with("generated files differ from what openapi/rentman-oas.json gives"),
+            "{error}"
+        );
+        assert_eq!(dispatch(args(&["check", "--all"]), &settings), Ok(()));
     }
 
     #[test]

@@ -260,10 +260,21 @@ fn enum_example(
     doc_example(&body).join("\n")
 }
 
+/// The resource name table, a Markdown section that `src/model.rs` appends to
+/// the module documentation, with a top-level heading as rustdoc's sections
+/// have, written in the layout Prettier gives it.
 pub fn resource_names(context: &Context<'_>) -> String {
-    let mut output = String::from(
-        "\n## Resource names and API collections\n\nRust names describe singular resources; request schemas become `Payload` types.\nNames are normalized to resource-focused English where the API uses another\nlanguage or inconsistent singular/plural forms. In particular,\n`CrewRateResponse` is `Rate` (`/rates`), whereas `CrewRatesResponse` is\n`CrewRate` (`/crewrates`): these are distinct resources.\n\nThe complete mapping below is generated from the same contract as the models.\nA request schema listed here identifies its payload type, not a promise that\nevery collection supports every write operation.\n\n| Rust resource | Response schema | Request schema | Rust payload | API collection | Client accessor |\n| --- | --- | --- | --- | --- | --- |\n",
-    );
+    let mut rows = vec![
+        [
+            "Rust resource",
+            "Response schema",
+            "Request schema",
+            "Rust payload",
+            "API collection",
+            "Client accessor",
+        ]
+        .map(str::to_owned),
+    ];
     let mut resources = context.resources.iter().collect::<Vec<_>>();
     resources.sort_by_key(|(_, resource)| *resource);
     for (collection, resource) in resources {
@@ -286,7 +297,48 @@ pub fn resource_names(context: &Context<'_>) -> String {
             })
             .unwrap_or_else(|| ("Not documented".to_owned(), "Not documented".to_owned()));
         let accessor = super::live_sweep::accessor_name(resource);
-        writeln!(output, "| [`{resource}`](crate::model::{resource}) | `{response}` | {request_name} | {payload} | `/{collection}` | [`{accessor}()`](crate::RentmanClient::{accessor}) |").unwrap();
+        rows.push([
+            format!("[`{resource}`](crate::model::{resource})"),
+            format!("`{response}`"),
+            request_name,
+            payload,
+            format!("`/{collection}`"),
+            format!("[`{accessor}()`](crate::RentmanClient::{accessor})"),
+        ]);
+    }
+    let mut output = String::from(
+        "# Resource names and API collections\n\nRust names describe singular resources; request schemas become `Payload` types.\nNames are normalized to resource-focused English where the API uses another\nlanguage or inconsistent singular/plural forms. In particular,\n`CrewRateResponse` is `Rate` (`/rates`), whereas `CrewRatesResponse` is\n`CrewRate` (`/crewrates`): these are distinct resources.\n\nThe complete mapping below is generated from the same contract as the models.\nA request schema listed here identifies its payload type, not a promise that\nevery collection supports every write operation.\n\n",
+    );
+    output.push_str(&markdown_table(&rows));
+    output
+}
+
+/// A Markdown table with every column padded to its widest cell, as Prettier
+/// writes it.
+fn markdown_table<const N: usize>(rows: &[[String; N]]) -> String {
+    let widths: Vec<usize> = (0..N)
+        .map(|column| {
+            rows.iter()
+                .map(|row| row[column].chars().count())
+                .max()
+                .unwrap_or(0)
+                .max(3)
+        })
+        .collect();
+    let line = |cells: Vec<String>| format!("| {} |\n", cells.join(" | "));
+    let mut output = String::new();
+    for (index, row) in rows.iter().enumerate() {
+        output.push_str(&line(
+            row.iter()
+                .zip(&widths)
+                .map(|(cell, width)| format!("{cell:<width$}"))
+                .collect(),
+        ));
+        if index == 0 {
+            output.push_str(&line(
+                widths.iter().map(|width| "-".repeat(*width)).collect(),
+            ));
+        }
     }
     output
 }
@@ -798,26 +850,31 @@ mod tests {
         let spec = serde_json::from_str(include_str!("../../../openapi/rentman-oas.json")).unwrap();
         let context = Context::with_config(&spec, crate::openapi::config()).unwrap();
         let overview = resource_names(&context);
+        let rows = table_rows(&overview);
         assert!(
-            overview.contains(
-                "[`Invoice`](crate::model::Invoice) | `FactuurResponse` | `FactuurRequest`"
-            )
+            rows.iter()
+                .any(|row| row[0] == "[`Invoice`](crate::model::Invoice)"
+                    && row[1] == "`FactuurResponse`"
+                    && row[2] == "`FactuurRequest`"
+                    && row[4] == "`/invoices`"
+                    && row[5] == "[`invoices()`](crate::RentmanClient::invoices)")
         );
-        assert!(overview.contains("`/invoices` | [`invoices()`](crate::RentmanClient::invoices)"));
-        assert!(overview.contains("[`Rate`](crate::model::Rate) | `CrewRateResponse`"));
-        assert!(overview.contains("[`CrewRate`](crate::model::CrewRate) | `CrewRatesResponse`"));
+        assert!(
+            rows.iter()
+                .any(|row| row[0] == "[`Rate`](crate::model::Rate)"
+                    && row[1] == "`CrewRateResponse`")
+        );
+        assert!(
+            rows.iter()
+                .any(|row| row[0] == "[`CrewRate`](crate::model::CrewRate)"
+                    && row[1] == "`CrewRatesResponse`")
+        );
         for (original, resource) in &context.config.resource_names {
-            assert!(overview.contains(&format!(
-                "[`{resource}`](crate::model::{resource}) | `{original}Response`"
-            )));
+            assert!(rows.iter().any(|row| row[0]
+                == format!("[`{resource}`](crate::model::{resource})")
+                && row[1] == format!("`{original}Response`")));
         }
-        assert_eq!(
-            overview
-                .lines()
-                .filter(|line| line.starts_with("| [`"))
-                .count(),
-            context.resources.len()
-        );
+        assert_eq!(rows.len(), context.resources.len());
         let models = generate(&context).unwrap();
         assert!(
             models.contains("Rust type: `Invoice`. Rentman's schema name is `FactuurResponse`.")
@@ -837,12 +894,73 @@ mod tests {
             .unwrap()
             .remove("post");
         let overview = resource_names(&Context::with_config(&spec, config()).unwrap());
-        assert!(overview.contains(
-            "| [`Part`](crate::model::Part) | `PartResponse` | Not documented | Not documented | `/parts` |"
-        ));
-        assert!(overview.contains(
-            "| [`Widget`](crate::model::Widget) | `WidgetResponse` | `WidgetRequest` | [`WidgetPayload`](crate::model::WidgetPayload) | `/widgets` |"
-        ));
+        let rows = table_rows(&overview);
+        assert!(rows.contains(&cells(&[
+            "[`Part`](crate::model::Part)",
+            "`PartResponse`",
+            "Not documented",
+            "Not documented",
+            "`/parts`",
+            "[`parts()`](crate::RentmanClient::parts)",
+        ])));
+        assert!(rows.contains(&cells(&[
+            "[`Widget`](crate::model::Widget)",
+            "`WidgetResponse`",
+            "`WidgetRequest`",
+            "[`WidgetPayload`](crate::model::WidgetPayload)",
+            "`/widgets`",
+            "[`widgets()`](crate::RentmanClient::widgets)",
+        ])));
+    }
+
+    #[test]
+    fn resource_overview_is_written_in_prettiers_layout() {
+        let overview = resource_names(&Context::with_config(&spec(), config()).unwrap());
+        assert!(overview.starts_with("# Resource names and API collections\n"));
+        let table: Vec<&str> = overview
+            .lines()
+            .filter(|line| line.starts_with('|'))
+            .collect();
+        assert_eq!(table.len(), 2 + table_rows(&overview).len());
+        let width = table[0].chars().count();
+        assert!(
+            table.iter().all(|line| line.chars().count() == width),
+            "{table:#?}"
+        );
+        assert!(table[1].split(" | ").all(|cell| {
+            cell.trim_matches(|c| c == '|' || c == ' ')
+                .chars()
+                .all(|c| c == '-')
+        }));
+        assert_eq!(
+            markdown_table(&[
+                ["a".to_owned(), "header".to_owned()],
+                ["long cell".to_owned(), "b".to_owned()]
+            ]),
+            "| a         | header |\n| --------- | ------ |\n| long cell | b      |\n"
+        );
+        assert_eq!(
+            markdown_table::<1>(&[["x".to_owned()]]),
+            "| x   |\n| --- |\n"
+        );
+    }
+
+    /// The body rows of the resource table, each cell trimmed of its padding.
+    fn table_rows(overview: &str) -> Vec<Vec<String>> {
+        overview
+            .lines()
+            .filter(|line| line.starts_with("| [`"))
+            .map(|line| {
+                line.trim_matches('|')
+                    .split(" | ")
+                    .map(|cell| cell.trim().to_owned())
+                    .collect()
+            })
+            .collect()
+    }
+
+    fn cells(values: &[&str]) -> Vec<String> {
+        values.iter().map(|value| (*value).to_owned()).collect()
     }
 
     #[test]

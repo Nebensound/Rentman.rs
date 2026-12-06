@@ -1,0 +1,26 @@
+#:schema https://raw.githubusercontent.com/Nebensound/pipeline/main/schemas/nebensound-declaration.json
+
+# The declaration of this repository: what it consists of and what the
+# pipeline does with it. Every field is described in
+# https://github.com/Nebensound/pipeline/blob/main/docs/declaration.md
+
+# Edition 2: a change to the root Cargo.toml or Cargo.lock also touches every
+# package whose version the version writer cargo writes.
+edition = 2
+
+# The repository is the crate rentman-client: the package at the root and the
+# root of the one Cargo workspace, with the xtask as its other member. The
+# xtask is no component: it is not released, and the Rust check runs over the
+# whole workspace, xtask included. Every merge into main touches the
+# repository and so releases the crate, as vX.Y.Z, published to crates.io.
+[repo]
+audience = "public"
+# Above v0.10.1, the highest release the old tags record and the highest
+# version of the crate on crates.io.
+minimum-version = "0.10.2"
+pipeline = "rust-library-public"
+
+# The one exclusion of this repository.
+[[exclude]]
+path = "openapi/rentman-oas.json"
+reason = "Rentman's OpenAPI document, kept byte for byte as Rentman publishes it, so that an update shows only what Rentman changed."

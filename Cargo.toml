@@ -1,6 +1,5 @@
 [package]
 name = "rentman-client"
-version = "0.10.1"
 edition = "2024"
 # Minimum supported Rust version. CI builds and tests with exactly this
 # toolchain; raising it is a minor version bump.
@@ -9,14 +8,28 @@ description = "Typed Rentman API client with OpenAPI contract tests."
 license = "MIT"
 repository = "https://github.com/Nebensound/Rentman.rs"
 readme = "crates-io.md"
-exclude = ["/.github", "/README.md"]
+exclude = [
+  "/.github",
+  "/.nebensound",
+  "/.editorconfig",
+  "/AGENTS.md",
+  "/README.md",
+]
 
 [dependencies]
 backon = "1.6.0"
 chrono = { version = "0.4.45", features = ["serde"] }
 governor = "0.10.4"
-reqwest = { version = "0.13.5", default-features = false, features = ["json", "query", "rustls"] }
-rust_decimal = { version = "1.43.0", default-features = false, features = ["serde-float", "serde-arbitrary-precision", "std"] }
+reqwest = { version = "0.13.5", default-features = false, features = [
+  "json",
+  "query",
+  "rustls",
+] }
+rust_decimal = { version = "1.43.0", default-features = false, features = [
+  "serde-float",
+  "serde-arbitrary-precision",
+  "std",
+] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.154", features = ["raw_value"] }
 thiserror = "2.0.21"
@@ -33,7 +46,9 @@ unexpected_cfgs = { level = "warn", check-cfg = ["cfg(coverage_nightly)"] }
 bigdecimal = "0.4.11"
 dotenvy = "0.15.7"
 proptest = "1.12.0"
-tracing-subscriber = { version = "0.3.23", default-features = false, features = ["fmt"] }
+tracing-subscriber = { version = "0.3.23", default-features = false, features = [
+  "fmt",
+] }
 
 [build-dependencies]
 dotenvy = "0.15.7"
