@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   nebensound:
-    uses: Nebensound/pipeline/.github/workflows/nebensound.yml@v0.5.3
+    uses: Nebensound/pipeline/.github/workflows/nebensound.yml@v0.5.7
     permissions:
       contents: write
       pull-requests: read
