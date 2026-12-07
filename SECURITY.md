@@ -10,7 +10,7 @@ Security fixes are released for the latest published version of
 Please do **not** open a public issue for security problems.
 
 Report vulnerabilities privately through GitHub:
-[Report a vulnerability](https://github.com/Nebensound/Rentman.rs/security/advisories/new)
+[Report a vulnerability](https://github.com/Nebensound/rentman-client/security/advisories/new)
 (Security tab → Advisories → "Report a vulnerability"). Only you and the
 maintainers can see the report.
 

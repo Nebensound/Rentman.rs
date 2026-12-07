@@ -6,7 +6,7 @@ edition = "2024"
 rust-version = "1.88"
 description = "Typed Rentman API client with OpenAPI contract tests."
 license = "MIT"
-repository = "https://github.com/Nebensound/Rentman.rs"
+repository = "https://github.com/Nebensound/rentman-client"
 readme = "crates-io.md"
 exclude = [
   "/.github",
