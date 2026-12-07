@@ -56,7 +56,7 @@ fn download(url: &str) -> Result<Vec<u8>, String> {
         .get(url)
         .header(
             reqwest::header::USER_AGENT,
-            "Rentman.rs API contract status (github.com/Nebensound/Rentman.rs)",
+            "rentman-client API contract status (github.com/Nebensound/rentman-client)",
         )
         .timeout(Duration::from_secs(60))
         .send()

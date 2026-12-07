@@ -1,7 +1,7 @@
-# Rentman.rs
+# rentman-client
 
 [![crates.io](https://img.shields.io/crates/v/rentman-client.svg)](https://crates.io/crates/rentman-client)
-[![Released crate OpenAPI status](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FNebensound%2FRentman.rs%2Fapi-status%2Fapi-status.json&cacheSeconds=300)](https://github.com/Nebensound/Rentman.rs/actions/workflows/update-openapi.yml)
+[![Released crate OpenAPI status](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FNebensound%2Frentman-client%2Fapi-status%2Fapi-status.json&cacheSeconds=300)](https://github.com/Nebensound/rentman-client/actions/workflows/update-openapi.yml)
 
 **Using the crate?** Start with [crates.io](https://crates.io/crates/rentman-client)
 and the [end-user documentation and examples](https://docs.rs/rentman-client/latest/rentman_client/).
@@ -12,7 +12,7 @@ with Rentman's published OpenAPI document during the daily update workflow:
 green means identical JSON content (ignoring object key order and formatting),
 orange means different, and grey means the check was unavailable. A difference
 does not necessarily mean incompatibility, and a match is not a live API test.
-The [status data](https://github.com/Nebensound/Rentman.rs/blob/api-status/api-status.json)
+The [status data](https://github.com/Nebensound/rentman-client/blob/api-status/api-status.json)
 includes the checked version and UTC check time as a Unix timestamp; the badge reports that check,
 not a continuous guarantee. Until the first workflow run publishes it, the
 badge is unavailable.
@@ -365,7 +365,7 @@ creating, changing, or removing `.env` refreshes live-test selection on the next
 Cargo invocation without a manual clean. This is an incremental-build cost,
 not a background file watcher or a change to which tests should run.
 A lowest-priority follow-up tracks an optimization that preserves automatic
-detection: [#61](https://github.com/Nebensound/Rentman.rs/issues/61).
+detection: [#61](https://github.com/Nebensound/rentman-client/issues/61).
 
 Live tests only read, with one opt-in exception: when
 `RENTMAN_LIVE_WRITE_EQUIPMENT_ID` names a dedicated, non-archived test
@@ -478,4 +478,4 @@ and what this repository adds to them.
 
 A deliberate deviation from one of them is documented here, with its
 rationale, its risk and a linked follow-up issue. Open deviations are tracked
-in [#14](https://github.com/Nebensound/Rentman.rs/issues/14).
+in [#14](https://github.com/Nebensound/rentman-client/issues/14).
